@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Garden Planner</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2f5d34">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Garden Planner">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="css/style.css?v=97">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-row topbar-row-main">
+    <h1>🌱 Garden Planner</h1>
+    <div class="topbar-controls">
+      <label class="field-inline">
+        Garden:
+        <select id="gardenSelect"></select>
+      </label>
+      <button id="newGardenBtn" title="Create a new garden">+ New</button>
+      <button id="renameGardenBtn" title="Rename this garden">Rename</button>
+      <button id="deleteGardenBtn" title="Delete this garden">Delete</button>
+      <span class="divider"></span>
+      <label class="field-inline">
+        Units:
+        <select id="unitSelect">
+          <option value="ft">feet</option>
+          <option value="in">inches</option>
+        </select>
+      </label>
+      <label class="field-inline">
+        Plant labels:
+        <select id="labelModeSelect">
+          <option value="icon">Icons</option>
+          <option value="name">Names</option>
+        </select>
+      </label>
+      <label class="field-inline">
+        <input type="checkbox" id="showBedLabelsInput" checked>
+        Bed labels
+      </label>
+      <button id="exportBtn" title="Download this garden as JSON">Export</button>
+      <button id="importBtn" title="Load a garden from JSON">Import</button>
+      <input type="file" id="importFile" accept="application/json" style="display:none">
+      <label class="field-inline" title="The calendar year the planting plan's dates should fall in - bump it forward to plan next year's garden ahead of time.">
+        Plan Year:
+        <input type="number" id="planYearInput" step="1" style="width:4.5em">
+      </label>
+      <label class="field-inline" title="How the planting plan's timeline section is organized: as one list per bed, or as one combined list sorted by date.">
+        Timeline by:
+        <select id="timelineGroupInput">
+          <option value="bed">Bed</option>
+          <option value="date">Date</option>
+        </select>
+      </label>
+      <button id="planPdfBtn" title="Generate a seed-starting schedule, bed timeline, and shopping list for this garden" class="plan-pdf-btn">Generate Plan</button>
+    </div>
+  </div>
+  <div class="topbar-row topbar-row-months">
+    <label class="field-inline year-mode-toggle" title="Ignore the month tracker and plant everything on one bed view - the planting plan will figure out each plant's optimal month for you instead of you setting it.">
+      <input type="checkbox" id="yearModeInput">
+      Year
+    </label>
+    <nav class="month-tracker" id="monthTracker" aria-label="Current month"></nav>
+  </div>
+</header>
+
+<main>
+  <!-- MAP SCREEN -->
+  <section id="mapScreen" class="screen">
+    <aside class="sidebar">
+      <h2>Garden Area</h2>
+      <form id="gardenSizeForm" class="stacked-form">
+        <div class="dim-row">
+          <label>Width
+            <span class="input-unit-wrap"><input type="number" id="gardenWidthInput" min="1" step="0.5" required><span class="unit-label">ft</span></span>
+          </label>
+          <label>Length
+            <span class="input-unit-wrap"><input type="number" id="gardenHeightInput" min="1" step="0.5" required><span class="unit-label">ft</span></span>
+          </label>
+        </div>
+        <button type="submit">Set Garden Size</button>
+      </form>
+      <label>Background image
+        <input type="file" id="bgImageInput" accept="image/*">
+      </label>
+      <button type="button" id="clearBgImageBtn" class="palette-action-btn danger" style="display:none">Remove Background Image</button>
+
+      <h2>Add a Bed</h2>
+      <form id="addBedForm" class="stacked-form">
+        <label>Name<input type="text" id="bedNameInput" placeholder="e.g. North Bed" required></label>
+        <label>Type
+          <select id="bedTypeInput">
+            <option value="in-ground">In-ground row</option>
+            <option value="raised">Raised bed</option>
+            <option value="trellis">Trellis / vertical</option>
+          </select>
+        </label>
+        <label>Shape
+          <select id="bedShapeInput">
+            <option value="rect">Rectangle</option>
+            <option value="circle">Circle / oval</option>
+            <option value="path">Path / Point</option>
+          </select>
+        </label>
+        <div class="dim-row" id="bedRectDims">
+          <label>Width
+            <span class="input-unit-wrap"><input type="number" id="bedWidthInput" min="0.5" step="0.5" value="4" required><span class="unit-label">ft</span></span>
+          </label>
+          <label>Length
+            <span class="input-unit-wrap"><input type="number" id="bedHeightInput" min="0.5" step="0.5" value="8" required><span class="unit-label">ft</span></span>
+          </label>
+        </div>
+        <label id="bedRibbonWidthRow" style="display:none">Ribbon width
+          <span class="input-unit-wrap"><input type="number" id="bedRibbonWidthInput" min="0.25" step="0.25" value="3"><span class="unit-label">ft</span></span>
+        </label>
+        <button type="submit" id="addBedSubmitBtn">Add Bed</button>
+      </form>
+      <p class="hint small" id="addBedHint" style="display:none">Click the garden to place this bed. Press Esc or Cancel below to stop.</p>
+      <button type="button" id="cancelBedPlacementBtn" class="secondary" style="display:none">Cancel</button>
+
+      <h2 class="collapsible"><span class="collapse-arrow">&#9662;</span>Beds</h2>
+      <ul id="bedList" class="bed-list"></ul>
+    </aside>
+    <div class="canvas-wrap">
+      <div class="canvas-toolbar">
+        <button type="button" id="mapHelpBtn" class="secondary" title="How the controls work">Help</button>
+        <label class="field-inline snap-toggle" title="When on, moving a bed, ground area, path, or tree snaps it to the nearest 1ft grid point. Doesn't affect resizing, rotating, or plants.">
+          <input type="checkbox" id="snapToGridInput">
+          Snap to Grid
+        </label>
+        <label class="field-inline snap-toggle" title="Show or hide the grid lines. Gridlines automatically dim when a background image is set, so the image stays visible underneath.">
+          <input type="checkbox" id="showGridInput" checked>
+          Show Grid
+        </label>
+        <button type="button" id="mapSelectModeBtn" class="secondary" title="Touch-friendly stand-in for holding Shift: tap an object to add/remove it from the selection, drag an object to rotate it, drag empty space to select everything inside the box.">Select/Rotate</button>
+        <button type="button" id="deleteMapSelectionBtn" class="danger" title="Delete the selected object(s) (Delete)" style="display:none">Delete</button>
+        <div class="zoom-controls">
+          <button id="zoomOutBtn" title="Zoom out">&minus;</button>
+          <button id="zoomResetBtn" title="Reset view">Reset View</button>
+          <button id="zoomInBtn" title="Zoom in">+</button>
+        </div>
+      </div>
+      <svg id="gardenMapSvg" class="garden-canvas"></svg>
+      <div id="mapObjectDetail" class="planting-detail" style="display:none"></div>
+    </div>
+    <aside class="sidebar">
+      <h2 class="collapsible"><span class="collapse-arrow">&#9662;</span>In This Garden</h2>
+      <div id="inGardenList" class="in-bed-list"></div>
+
+      <h2>Add Ground Area</h2>
+      <form id="addGroundForm" class="stacked-form">
+        <label>Type
+          <select id="groundTypeInput"></select>
+        </label>
+        <label>Shape
+          <select id="groundShapeInput">
+            <option value="rect">Rectangle</option>
+            <option value="circle">Circle / oval</option>
+          </select>
+        </label>
+        <div class="dim-row">
+          <label>Width
+            <span class="input-unit-wrap"><input type="number" id="groundWidthInput" min="0.5" step="0.5" value="3" required><span class="unit-label">ft</span></span>
+          </label>
+          <label>Length
+            <span class="input-unit-wrap"><input type="number" id="groundHeightInput" min="0.5" step="0.5" value="3" required><span class="unit-label">ft</span></span>
+          </label>
+        </div>
+        <button type="submit">Add Area</button>
+      </form>
+      <p class="hint small" id="addGroundHint" style="display:none">Click the garden to place this area. Press Esc or Cancel below to stop.</p>
+      <button type="button" id="cancelGroundPlacementBtn" class="secondary" style="display:none">Cancel</button>
+
+      <h2 class="collapsible"><span class="collapse-arrow">&#9662;</span>Ground Areas</h2>
+      <ul id="groundList" class="bed-list"></ul>
+
+      <h2>Legend</h2>
+      <div id="groundLegend" class="ground-legend"></div>
+
+      <h2>Draw a Path</h2>
+      <div class="stacked-form">
+        <label>Surface
+          <select id="pathTypeInput"></select>
+        </label>
+        <label>Width
+          <span class="input-unit-wrap"><input type="number" id="pathWidthInput" min="0.25" step="0.25" value="3"><span class="unit-label">ft</span></span>
+        </label>
+        <button type="button" id="startPathBtn">Draw Path</button>
+        <div id="pathDrawControls" class="inline-btn-row" style="display:none">
+          <button type="button" id="finishPathBtn">Finish Path</button>
+          <button type="button" id="cancelPathBtn" class="secondary">Cancel</button>
+        </div>
+      </div>
+      <p class="hint small" id="pathDrawHint" style="display:none">Click the garden to add points. Press Enter or "Finish Path" when done, Esc to cancel. Ending near your first point fills the loop as a solid area instead of a line.</p>
+
+      <h2 class="collapsible"><span class="collapse-arrow">&#9662;</span>Paths</h2>
+      <ul id="pathList" class="bed-list"></ul>
+
+      <h2>Add a Tree</h2>
+      <input type="text" id="treeSearch" placeholder="Search trees..." class="search-input">
+      <div id="treePalette" class="plant-palette"></div>
+      <p class="hint small">Click a tree, then click anywhere on the garden to place it. Click the tree again to stop placing.</p>
+    </aside>
+  </section>
+
+  <!-- BED EDITOR SCREEN -->
+  <section id="bedScreen" class="screen" style="display:none">
+    <div class="bed-editor-topbar">
+      <button id="backToMapBtn">&larr; Back to Garden Map</button>
+      <span id="bedEditorTitle" class="bed-editor-title"></span>
+    </div>
+    <div class="bed-editor-body">
+      <aside class="sidebar palette-sidebar">
+        <h2>Plant Palette</h2>
+        <button type="button" id="newPlantBtn" class="palette-action-btn">+ New Plant</button>
+        <input type="text" id="plantSearch" placeholder="Search plants..." class="search-input">
+        <div class="palette-filters">
+          <label class="field-inline" title="Only show plants that pair well with something already in this bed">
+            <input type="checkbox" id="companionFilterInput">
+            Good companions only
+          </label>
+          <label class="field-inline" title="Only show plants within their recommended planting window for the tracked month">
+            <input type="checkbox" id="seasonFilterInput">
+            In season now
+          </label>
+        </div>
+        <div id="plantPalette" class="plant-palette"></div>
+        <p class="hint small">Click a plant, then click inside the bed to place it. Click the plant again to stop placing. Click the pencil to edit a plant's profile.</p>
+      </aside>
+      <div class="canvas-wrap">
+        <div class="canvas-toolbar">
+          <button type="button" id="bedHelpBtn" class="secondary" title="How the controls work">Help</button>
+          <button type="button" id="openLayoutToolBtn" class="plan-pdf-btn" title="Automatically place plants in this bed - fill it, add a row, or fit an exact number.">Mass Plant</button>
+          <button type="button" id="bedSelectModeBtn" class="secondary" title="Touch-friendly stand-in for holding Shift: tap a plant to add/remove it from the selection, drag empty space to select everything inside the box.">Select</button>
+          <button type="button" id="copyPlantingsBtn" title="Copy the selected plant(s) (Ctrl+C)">Copy</button>
+          <button type="button" id="pastePlantingsBtn" title="Paste under the mouse (Ctrl+V)">Paste</button>
+          <button type="button" id="deletePlantingsBtn" class="danger" title="Delete the selected plant(s) (Delete)">Delete</button>
+          <div class="zoom-controls">
+            <button id="bedZoomOutBtn" title="Zoom out">&minus;</button>
+            <button id="bedZoomResetBtn" title="Reset view">Reset View</button>
+            <button id="bedZoomInBtn" title="Zoom in">+</button>
+          </div>
+        </div>
+        <svg id="bedEditorSvg" class="garden-canvas"></svg>
+        <div id="plantingDetail" class="planting-detail" style="display:none"></div>
+      </div>
+      <aside class="sidebar companion-sidebar">
+        <h2>In This Bed</h2>
+        <button type="button" id="clearBedBtn" class="palette-action-btn danger" style="display:none">Remove All Plantings</button>
+        <div id="inBedList" class="in-bed-list"></div>
+
+        <h2>Conflicts</h2>
+        <div id="conflictList" class="conflict-list"></div>
+
+        <h2>Suggested Companions</h2>
+        <div id="suggestionList" class="suggestion-list"></div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<div id="plantEditorModal" class="modal-overlay" style="display:none">
+  <div class="modal-card">
+    <h2 id="plantEditorTitle">Edit Plant</h2>
+    <form id="plantEditorForm" class="stacked-form">
+      <label>Name<input type="text" id="peName" required></label>
+      <div class="dim-row">
+        <label>Category
+          <select id="peCategory">
+            <option value="vegetable">Vegetable</option>
+            <option value="herb">Herb</option>
+            <option value="flower">Flower</option>
+            <option value="fruit">Fruit</option>
+            <option value="foliage">Foliage</option>
+          </select>
+        </label>
+        <label>Icon (emoji)<input type="text" id="peIcon" maxlength="4" placeholder="🌱"></label>
+      </div>
+      <label class="field-inline"><input type="checkbox" id="peHueCustom"> Custom icon color</label>
+      <label id="peHueRow" style="display:none">Icon hue
+        <span class="hue-slider-row">
+          <input type="range" id="peHue" min="0" max="359" step="1" value="0">
+          <span id="peHuePreview" class="hue-preview-swatch">🌱</span>
+        </span>
+      </label>
+      <div class="dim-row">
+        <label>Default spacing (in)<input type="number" id="peSpacing" min="1" step="1" required></label>
+        <label>Days to maturity<input type="number" id="peDays" min="1" step="1"></label>
+      </div>
+      <label class="field-inline"><input type="checkbox" id="peTrellis"> Needs a trellis</label>
+      <label>Best planting season<input type="text" id="peSeason" placeholder="e.g. Spring, after last frost"></label>
+      <label class="field-inline"><input type="checkbox" id="pePerennial"> Perennial (stays in the bed indefinitely, never goes out of season)</label>
+      <label id="peLifecycleRow">Stays in bed for (days from planting)
+        <input type="number" id="peLifecycleDays" min="1" step="1" placeholder="Leave blank to match Days to Maturity">
+      </label>
+      <label>Notes<textarea id="peNotes" rows="2"></textarea></label>
+      <div class="field-label">Good companions</div>
+      <div class="tag-list" id="peGoodWithList"></div>
+      <input type="text" id="peGoodWithSearch" placeholder="Search plants to add..." class="search-input">
+      <div class="tag-search-results" id="peGoodWithResults"></div>
+
+      <div class="field-label">Conflicts</div>
+      <div class="tag-list" id="peBadWithList"></div>
+      <input type="text" id="peBadWithSearch" placeholder="Search plants to add..." class="search-input">
+      <div class="tag-search-results" id="peBadWithResults"></div>
+      <div class="inline-btn-row">
+        <button type="submit">Save</button>
+        <button type="button" id="peCancelBtn" class="secondary">Cancel</button>
+      </div>
+      <div class="inline-btn-row" id="peDangerRow" style="display:none">
+        <button type="button" id="peResetBtn" class="secondary" style="display:none">Reset to Default</button>
+        <button type="button" id="peDeleteBtn" class="danger" style="display:none">Delete Plant</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="layoutToolModal" class="modal-overlay" style="display:none">
+  <div class="modal-card">
+    <h2>Mass Plant</h2>
+    <form id="layoutToolForm" class="stacked-form">
+      <label>Fill Pattern
+        <select id="ltPattern">
+          <option value="grid">Fill whole bed - even spacing</option>
+          <option value="hex">Fill whole bed - max density</option>
+          <option value="row">Single row</option>
+          <option value="count">Add an exact number</option>
+          <option value="multi">Multiple plants (mix)</option>
+        </select>
+      </label>
+
+      <div id="ltSinglePanel">
+        <div class="field-label">Plant</div>
+        <div id="ltPlantSelected" class="empty-note">No plant selected.</div>
+        <input type="text" id="ltPlantSearch" placeholder="Search plants..." class="search-input">
+        <div class="tag-search-results" id="ltPlantResults"></div>
+
+        <label>Spacing (in)<input type="number" id="ltSpacing" min="1" step="0.5"></label>
+
+        <label id="ltOrientationRow" style="display:none">Orientation
+          <select id="ltOrientation">
+            <option value="horizontal">Horizontal</option>
+            <option value="vertical">Vertical</option>
+          </select>
+        </label>
+        <label id="ltCountRow" style="display:none">Count
+          <input type="number" id="ltCount" min="1" step="1">
+        </label>
+        <p class="hint small" id="ltRowHint" style="display:none">Leave count blank to fill the entire row.</p>
+        <div id="ltSpreadRow" class="field-label" style="display:none">Placement</div>
+        <label id="ltSpreadCompactLabel" class="field-inline" style="display:none"><input type="radio" name="ltSpread" value="compact" checked> Smallest space needed (compact cluster)</label>
+        <label id="ltSpreadSpreadLabel" class="field-inline" style="display:none"><input type="radio" name="ltSpread" value="spread"> Fill the rest of the bed, evenly spaced out</label>
+      </div>
+
+      <div id="ltMultiPanel" style="display:none">
+        <div class="field-label">Value type</div>
+        <label class="field-inline"><input type="radio" name="ltMultiMode" value="count" checked> Exact count (priority = order below)</label>
+        <label class="field-inline"><input type="radio" name="ltMultiMode" value="percent"> Percent of bed area</label>
+        <input type="text" id="ltMultiSearch" placeholder="Search plants to add..." class="search-input">
+        <div class="tag-search-results" id="ltMultiResults"></div>
+        <div id="ltMultiList" class="lt-multi-list"></div>
+        <div class="field-label">Layout</div>
+        <label class="field-inline"><input type="radio" name="ltMultiLayout" value="grouped" checked> Grouped by type (each plant gets its own area)</label>
+        <label class="field-inline"><input type="radio" name="ltMultiLayout" value="distributed"> Distributed throughout (mix all types evenly across the whole bed)</label>
+        <p class="hint small">With "Exact count" the order listed above sets priority, so earlier ones get first claim on space. Each plant fills its fair share of the bed's area at its own spacing, so a small plant like carrots still packs densely even next to a large one like tomatoes. With "Percent of bed area", or with "Distributed" + exact count, actual counts are approximate rather than exact, since they're driven by area rather than a hard count. Leave a row's spacing blank to use that plant's default.</p>
+      </div>
+
+      <p class="hint small">Newly placed plants avoid overlapping anything already in the bed.</p>
+
+      <div class="inline-btn-row">
+        <button type="submit">Run</button>
+        <button type="button" id="ltCancelBtn" class="secondary">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="helpModal" class="modal-overlay" style="display:none">
+  <div class="modal-card help-modal-card">
+    <h2>How this all works</h2>
+
+    <h3>Garden Map</h3>
+    <ul>
+      <li>Drag empty space to pan, scroll (or the +/- buttons) to zoom.</li>
+      <li>Drag a bed, ground area, tree, or path to move it; drag a corner handle to resize it.</li>
+      <li>Shift+drag an object (or click its own body away from a handle) to rotate it.</li>
+      <li>Shift+click objects, or shift+drag across empty space, to select several at once and move them together. On touch, tap <strong>Select/Rotate</strong> first instead of holding shift - it stays on until you tap it again.</li>
+      <li>Hover any object, even a locked one, to preview its details without selecting it.</li>
+      <li>Shift+click a locked object to unlock it.</li>
+      <li>Press Delete, or the toolbar's <strong>Delete</strong> button, to remove whatever's selected.</li>
+    </ul>
+
+    <h3>Bed Editor (plantings)</h3>
+    <ul>
+      <li>Pick a plant from the palette, then click inside the bed to place it; click the same palette entry again to stop placing.</li>
+      <li>Drag a plant to reposition it.</li>
+      <li>Shift+click plants, or shift+drag across empty space, to select several at once. On touch, tap <strong>Select</strong> first instead of holding shift.</li>
+      <li><strong>Copy</strong> / <strong>Paste</strong> (or Ctrl+C / Ctrl+V) duplicate the selected plant(s) - paste lands centered under your mouse, even outside the bed if that's where the group's relative layout puts it (a flagged red outline just means "outside the plantable area," not "invalid").</li>
+      <li>Press Delete, or the toolbar's <strong>Delete</strong> button, to remove the selected plant(s).</li>
+      <li>In the "In This Bed" list, each plant type's <strong>Select</strong> button grabs every instance of that species at once; with 2+ plants selected, the side panel becomes a bulk editor - changing a field there applies it to the whole group in one go.</li>
+      <li><strong>Pull Up Early</strong> (single or bulk) removes a plant from this month onward without erasing its record for months already behind it.</li>
+    </ul>
+
+    <h3>Mass Plant</h3>
+    <p>Auto-fills a bed: fill solid, fill max-density, a single row, an exact count (compact or spread out), or a mix of several plants by priority count or percent of area (grouped into its own region, or distributed throughout). It never overlaps anything already in the bed, and only avoids other plantings whose growing season would actually still overlap the new one.</p>
+
+    <h3>Month tracker</h3>
+    <ul>
+      <li>Click a month to see the bed as it stood then - plants outside their growing window that month are hidden, not deleted.</li>
+      <li><strong>Prev Yr</strong> (before January): a place for something planted in the fall of the previous year, like garlic - pick the real month it went in, and everything (including harvest timing) calculates from that just like any other month.</li>
+      <li><strong>Year</strong> toggle: turns the month tracker off entirely. Every plant in a bed shows at once regardless of timing, and new plantings get no fixed month - the Generate Plan report works out each one's optimal window from its own season info instead.</li>
+    </ul>
+
+    <div class="actions">
+      <button type="button" id="closeHelpBtn" class="secondary">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/plants-data.js?v=97"></script>
+<script src="js/trees-data.js?v=97"></script>
+<script src="js/ground-data.js?v=97"></script>
+<script src="js/storage.js?v=97"></script>
+<script src="js/companions.js?v=97"></script>
+<script src="js/canvas.js?v=97"></script>
+<script src="js/bed-layout.js?v=97"></script>
+<script src="js/seed-plan.js?v=97"></script>
+<script src="js/planting-report.js?v=97"></script>
+<script src="js/app.js?v=97"></script>
+</body>
+</html>
