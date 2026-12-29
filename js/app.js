@@ -595,7 +595,40 @@
     persistPrefs();
   });
 
-  $('planPdfBtn').addEventListener('click', () => App.PlantingReport.openAndPrint(activeGarden(), state.planYear, state.timelineGroupBy));
+  // The plan opens in a full-screen in-app viewer (not a new window), so there's always a
+  // Back button - on the Android app a new window had no way to return. A history entry is
+  // pushed while it's open so the device's Back gesture/button closes the viewer too.
+  let reportHtml = '';
+  function openReport() {
+    reportHtml = App.PlantingReport.buildDoc(activeGarden(), state.planYear, state.timelineGroupBy);
+    $('reportFrame').srcdoc = reportHtml;
+    $('reportOverlay').style.display = 'flex';
+    history.pushState({ report: true }, '');
+  }
+  function closeReport(fromPopState) {
+    if ($('reportOverlay').style.display === 'none') return;
+    $('reportOverlay').style.display = 'none';
+    $('reportFrame').srcdoc = '';
+    if (!fromPopState && history.state && history.state.report) history.back();
+  }
+  function printReport() {
+    const g = activeGarden();
+    const name = `Planting Plan - ${g.name || 'My Garden'}`;
+    const cap = window.Capacitor;
+    const nativePrint = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.GardenPrint;
+    if (nativePrint) {
+      // Android app: the system print dialog (which includes "Save as PDF") via a native plugin.
+      cap.Plugins.GardenPrint.print({ html: reportHtml, name }).catch(err => window.alert('Could not open the print dialog: ' + (err && err.message || err)));
+      return;
+    }
+    const w = $('reportFrame').contentWindow;
+    w.focus();
+    w.print();
+  }
+  $('planPdfBtn').addEventListener('click', openReport);
+  $('reportBackBtn').addEventListener('click', () => closeReport(false));
+  $('reportPrintBtn').addEventListener('click', printReport);
+  window.addEventListener('popstate', () => closeReport(true));
 
   $('importBtn').addEventListener('click', () => $('importFile').click());
   $('importFile').addEventListener('change', (e) => {

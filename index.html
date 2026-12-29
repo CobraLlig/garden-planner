@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Garden Planner">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=97">
+<link rel="stylesheet" href="css/style.css?v=98">
 </head>
 <body>
 <header class="topbar">
@@ -423,15 +423,25 @@
   </div>
 </div>
 
-<script src="js/plants-data.js?v=97"></script>
-<script src="js/trees-data.js?v=97"></script>
-<script src="js/ground-data.js?v=97"></script>
-<script src="js/storage.js?v=97"></script>
-<script src="js/companions.js?v=97"></script>
-<script src="js/canvas.js?v=97"></script>
-<script src="js/bed-layout.js?v=97"></script>
-<script src="js/seed-plan.js?v=97"></script>
-<script src="js/planting-report.js?v=97"></script>
-<script src="js/app.js?v=97"></script>
+<!-- Planting plan viewer: shows the generated plan inside the app (so there's always a way back) -->
+<div id="reportOverlay" class="report-overlay" style="display:none">
+  <div class="report-toolbar">
+    <button type="button" id="reportBackBtn" class="report-btn">&larr; Back to Garden Planner</button>
+    <span class="report-title">Planting Plan</span>
+    <button type="button" id="reportPrintBtn" class="report-btn report-btn-primary" title="Print the plan, or choose 'Save as PDF' in the print dialog">Print / Save PDF</button>
+  </div>
+  <iframe id="reportFrame" class="report-frame" title="Planting plan"></iframe>
+</div>
+
+<script src="js/plants-data.js?v=98"></script>
+<script src="js/trees-data.js?v=98"></script>
+<script src="js/ground-data.js?v=98"></script>
+<script src="js/storage.js?v=98"></script>
+<script src="js/companions.js?v=98"></script>
+<script src="js/canvas.js?v=98"></script>
+<script src="js/bed-layout.js?v=98"></script>
+<script src="js/seed-plan.js?v=98"></script>
+<script src="js/planting-report.js?v=98"></script>
+<script src="js/app.js?v=98"></script>
 </body>
 </html>
