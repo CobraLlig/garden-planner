@@ -625,6 +625,45 @@
     w.focus();
     w.print();
   }
+  // --- In-app update check (Android app only) ---
+  // Reads version.json from the website, and if it's newer than the installed build, downloads
+  // the APK and opens Android's installer (the user taps Install once; Android requires that).
+  const UPDATE_BASE = 'https://cobrallig.github.io/garden-planner/';
+  (function setupUpdater() {
+    const cap = window.Capacitor;
+    const native = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.GardenPrint;
+    if (!native) return;
+    const plugin = cap.Plugins.GardenPrint;
+    const btn = $('updateBtn');
+    btn.style.display = '';
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        const cur = await plugin.getVersion();
+        const res = await fetch(UPDATE_BASE + 'version.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('Could not reach the update server (HTTP ' + res.status + ')');
+        const latest = await res.json();
+        if (!(latest.versionCode > cur.versionCode)) {
+          window.alert('You are up to date (version ' + cur.versionName + ').');
+          return;
+        }
+        if (!window.confirm('Version ' + latest.versionName + ' is available (you have ' + cur.versionName + '). Download and install it now? Your gardens are kept.')) return;
+        btn.textContent = 'Downloading...';
+        await plugin.downloadAndInstall({ url: UPDATE_BASE + (latest.apk || 'garden-planner.apk') + '?v=' + latest.versionCode });
+      } catch (err) {
+        const msg = (err && err.message) || String(err);
+        if (msg === 'NEEDS_PERMISSION') {
+          window.alert('Android needs your permission first: turn on "Allow from this source" for Garden Planner on the screen that just opened, press Back, then tap Check for updates again.');
+        } else {
+          window.alert('Update check failed: ' + msg);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Check for updates';
+      }
+    });
+  })();
+
   $('planPdfBtn').addEventListener('click', openReport);
   $('reportBackBtn').addEventListener('click', () => closeReport(false));
   $('reportPrintBtn').addEventListener('click', printReport);
